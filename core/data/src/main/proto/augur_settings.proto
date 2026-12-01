@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+option java_package = "com.muthukumar.augur.core.data.settings";
+option java_multiple_files = true;
+
+// Jetpack DataStore (Proto). M1: ingestion and motion state. M2: onboarding, focus hours, home
+// card dismissals. Flags, thresholds and experiment state join it in later milestones.
+message AugurSettings {
+  // Query cursor for UsageStatsManager.queryEvents. Advanced only after the insert commits.
+  int64 last_ingested_ts = 1;
+  // Latest Activity Recognition transition (never polled). Name of a Motion enum value.
+  string motion = 2;
+  int64 motion_since_ts = 3;
+  // The motion before `motion`, so a screen session that started before the latest transition
+  // still gets the motion it happened in.
+  string previous_motion = 4;
+
+  // M2. Onboarding finished (step 6 passed).
+  bool onboarded = 5;
+  // Focus hours, one entry per weekday the user set (day 0 = Monday). Empty until onboarding step 5.
+  repeated FocusDay focus_days = 6;
+  // The newest GAP marker the user swiped away; older gaps never show a card again.
+  int64 dismissed_gap_ts = 7;
+  // Highest Launch.id of a home-originated launch whose counts ingestion has applied.
+  int64 last_counted_home_launch_id = 8;
+  // Onboarding step 4 (notification access) was answered, granted or skipped.
+  bool notification_step_done = 9;
+  // Current onboarding step (1–6; 0 = not started). Shared by both entry points, because granting
+  // the home role brings HomeActivity to the front mid-onboarding.
+  int32 onboarding_step = 10;
+
+  // M3. FlagController's latest decision, one entry per decided rung (L0–L4 and NB),
+  // written by the replay job. Empty until the first replay: then only L0 is on.
+  repeated RungState rungs = 11;
+  // When that replay ran (ReplayResult.runTs).
+  int64 last_replay_ts = 12;
+  // 1 = the one-time repair ran: NonLaunchPackage filled from the existing log, counts rebuilt.
+  int32 launch_repair_version = 13;
+
+  // M4. When onboarding finished; the first-run card shows for a week after it.
+  int64 onboarded_ts = 14;
+  // The first-run card was swiped away.
+  bool first_run_dismissed = 15;
+  // Places the naming card has asked about (answered or skipped). Asked once per place.
+  repeated int64 place_prompted = 16;
+
+  // M5. Every manual rung override, in order (spec: "the override is logged").
+  repeated OverrideEntry override_log = 17;
+  // Settings → Intelligence → Advanced. 0 = the default (τ 0.05, stickiness 1.15, half-life 7 d).
+  Thresholds thresholds = 18;
+  // Per-install salt for hashing notification senders (base64, made on first use).
+  string sender_salt = 19;
+  // Mode proposals answered "Not now": asked again after until_ts.
+  repeated ModeSnooze mode_snoozed = 20;
+  // Signatures of modes the user deleted: never proposed again.
+  repeated string mode_declined = 21;
+  // The weekly ModeDetector run, shown in Settings.
+  int64 mode_detection_ts = 22;
+  string mode_detection_summary = 23;
+
+  // M6. The ABAB experiment (one at a time). start_ts = 0: none started.
+  Experiment experiment = 24;
+  // Start of the week (Monday 00:00) whose scorecard card was swiped away.
+  int64 scorecard_dismissed_week = 25;
+
+  // Settings → Data. Event-log retention in days; 0 = keep forever (the spec's default).
+  int32 retention_days = 26;
+  // When the log was last pruned to retention_days (pruned at most daily).
+  int64 last_prune_ts = 27;
+
+  // Launcher step 2. How home is laid out (edit mode, Settings → Home). Unset = the M0 layout.
+  HomeLayout home_layout = 28;
+
+  // Launcher step 4. Tiles: the strip's options and its replay gate.
+  TileSettings tiles = 29;
+
+  // Launcher step 5. Slots that keep their place (idea 5): off until its own ABAB; never while an
+  // experiment is scheduled or running.
+  bool sticky_slots = 30;
+  // The clipboard chip (idea 1) and the ongoing pill (idea 4) are on unless these are set.
+  bool clip_chip_off = 31;
+  bool ongoing_pill_off = 32;
+
+  // Launcher step 6. Wallpaper: home text over it, and the rhythm wallpaper's options.
+  WallpaperSettings wallpaper = 33;
+}
+
+message WallpaperSettings {
+  int32 home_text = 1;     // 0 auto (from the wallpaper's colours), 1 light text, 2 dark text
+  int32 rhythm_style = 2;  // RhythmStyle ordinal: 0 ring, 1 arc
+  // Opt-in calm animation: the week rises in for 600 ms each time the wallpaper is shown, within a
+  // frame budget (a frame over budget ends it at the final picture). Off = drawn once, static.
+  bool rhythm_rise = 3;
+}
+
+message TileSettings {
+  bool strip_off = 1;          // Settings → Home: "Suggested actions" turned off
+  bool double_tap_off = 2;     // double-tap empty space to lock (on by default)
+  string capture_pkg = 3;      // the app Capture sends to; empty = ask
+  // TileReplay's latest decision (weekly). judged = false: not enough tile uses yet, strip on.
+  bool judged = 4;
+  bool gate_on = 5;
+  string reason = 6;
+  double hit_rate = 7;
+  double precision = 8;
+  int32 uses = 9;
+  int64 replay_ts = 10;
+  // Tiles hidden from the strip and search ("Hide this action").
+  repeated string hidden = 11;
+}
+
+// Home's zones and their options. Every field is written whenever the message is set.
+message HomeLayout {
+  // The bottom-anchored zones, top to bottom: names of HomeZone values (WIDGETS, CARD, ROW, DOCK, SEARCH).
+  repeated string order = 1;
+  bool widgets_hidden = 2;
+  int32 search = 3;        // 0 bottom (in `order`), 1 top of the screen, 2 hidden (swipe up still opens it)
+  int32 dock_slots = 4;    // 0 = dock off, else 1-7
+  bool dock_labels = 5;
+  int32 row_slots = 6;     // 0 = row off, else 1-6 (the "top-N" of the hit-rate metric)
+  int32 row_lines = 7;     // 1 or 2
+  bool row_labels = 8;
+  int32 icon_size = 9;     // 0 small, 1 medium, 2 large
+}
+
+message Experiment {
+  int64 start_ts = 1;    // a Monday 00:00, local time
+  int64 stopped_ts = 2;  // 0 = not stopped
+  int64 created_ts = 3;  // when Start was tapped
+  string zone = 4;       // the time zone the weeks were laid out in
+}
+
+message OverrideEntry {
+  string rung = 1;
+  int32 override = 2;  // 0 auto, 1 on, 2 off
+  int64 ts = 3;
+}
+
+message Thresholds {
+  double tau = 1;
+  double stickiness = 2;
+  int32 half_life_days = 3;
+}
+
+message ModeSnooze {
+  string signature = 1;
+  int64 until_ts = 2;
+}
+
+message RungState {
+  string rung = 1;        // "L0", "L1", ...
+  bool on = 2;
+  string reason = 3;      // why, shown in Settings → Intelligence
+  double weight = 4;      // live blend weight
+  // Manual override from Settings: 0 = automatic, 1 = forced on, 2 = forced off. Logged on change.
+  int32 override = 5;
+  int64 override_ts = 6;
+  // M5. What the +2-point rule says (an override can differ), and the numbers it compared.
+  bool auto_on = 7;
+  double top4_without = 8;  // -1 when replay didn't compare (fewer than 300 launches)
+  double top4_with = 9;
+  int32 n = 10;             // held-out home launches
+}
+
+message FocusDay {
+  int32 day = 1;        // 0 = Monday … 6 = Sunday
+  bool enabled = 2;
+  int32 start_min = 3;  // minutes after 00:00
+  int32 end_min = 4;
+}

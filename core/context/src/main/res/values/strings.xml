@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Augur</string>
+    <string name="lock_service_label">Augur screen lock</string>
+    <string name="lock_service_description">Lets Augur lock the screen when you double-tap home or use the Lock screen action. Locking this way keeps fingerprint and face unlock working. It reads nothing on screen and sees no events from other apps.</string>
+</resources>

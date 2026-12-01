@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Augur</string>
+    <string name="rhythm_wallpaper">Augur rhythm</string>
+    <string name="rhythm_wallpaper_description">Your week of phone use as a quiet ring, with the current hour marked. Drawn on the device, only when shown.</string>
+</resources>

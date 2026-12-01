@@ -1,0 +1,23 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.cxx/
+
+# Signing secrets — never commit
+keystore.properties
+*.keystore
+*.jks
+*.p12
+
+# Local env
+.env
+.env.*
+
+# Design gallery publish output
+design/.publish/
